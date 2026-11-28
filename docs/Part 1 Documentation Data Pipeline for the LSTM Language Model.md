@@ -120,7 +120,7 @@ The function `sanity_checks` does not trust the pipeline. It asserts the propert
 | `X[1]` equals `X[0]` shifted by one and `X[0]` followed by `y[0]` matches the article | The target really is the next word |
 | Training `<UNK>` rate is above zero | `<UNK>` is seen during training |
 
-During development these checks were run on synthetic text. A deliberately injected leak (an article placed in two splits) was detected, which confirms the checks can fail. They have **not** yet been run on the real Wikipedia subset: the numbers in Section 9 must be filled in from your own run.
+During development these checks were run on synthetic text. A deliberately injected leak (an article placed in two splits) was detected, which confirms the checks can fail. They were then run on the real Wikipedia subset in `01_baseline.ipynb`, and all of them passed (the notebook prints "All sanity checks passed."). The numbers are in Section 9.
 
 ## 8. Reference perplexities
 
@@ -131,18 +131,28 @@ A perplexity value means little on its own, so two trivial reference "models" ar
 
 An LSTM that does not clearly beat the unigram reference has learned nothing useful from the context. These references appear next to every results table.
 
-## 9. Results of this stage (to be filled in)
+## 9. Results of this stage
 
-Nothing in this table has been measured on real data yet. Copy the values printed by the notebook.
+All values below were printed by `01_baseline.ipynb` on the real data (1,000 articles, `data_seed` 42, `min_freq` 5, window 20).
 
 | Quantity | Value |
 | --- | --- |
-| Vocabulary size | (fill in) |
-| Training / validation / test articles | (fill in) |
-| Training / validation / test windows | (fill in) |
-| `<UNK>` rate in text, train / val / test | (fill in) |
-| Uniform perplexity | (fill in) |
-| Unigram perplexity, validation / test | (fill in) |
+| Vocabulary size | 13,625 (including `<UNK>`) |
+| Training / validation / test articles | 800 / 100 / 100 |
+| Tokens, train / val / test | 766,732 / 102,816 / 122,557 |
+| Windows, train / val / test | 750,732 / 100,816 / 120,557 |
+| `<UNK>` rate in text, train / val / test | 9.53% / 12.83% / 15.37% |
+| `<UNK>` as target, train / val / test | 9.56% / 12.79% / 15.38% |
+| Uniform perplexity | 13,625 (equal to the vocabulary size) |
+| Unigram perplexity, validation / test | 554.9 / 484.5 |
+| Word2Vec coverage (from `02_attention.ipynb`) | 91.36% of word types, 71.15% of training tokens receive a pre-trained vector |
+
+How to read them:
+
+- The window counts match the rule `max(n - 20, 0)` per article: for example 766,732 tokens minus 20 for each of the 800 training articles gives 750,732.
+- The `<UNK>` rate rises from 9.53% in training to 15.37% in test. This is expected: the vocabulary is built from training text, so validation and test articles contain more words the model has never seen. It also means test perplexity is measured on a slightly harder target distribution than training.
+- Any model must beat the unigram reference of 484.5 on the test set to count as using context. All eight trained models in Part 2 do (test perplexity between 132.6 and 150.0).
+- Only 71.15% of training tokens have a Word2Vec vector. The remaining 28.85% (for example punctuation and rare words) enter the Word2Vec model as zero vectors.
 
 ## 10. Configuration
 
@@ -164,12 +174,13 @@ All values live in `CFG` in `common.py`. The values below are starting points ch
 - **Pseudo-random sampling.** Streaming shuffle with a finite buffer is not a perfectly uniform sample.
 - **Case kept.** This helps Word2Vec coverage but enlarges the vocabulary.
 - **Windows cross sentence boundaries** within an article. Salton et al. reset their memory at sentence boundaries, so this is a deviation from the paper that must be stated when the attention model is described.
+- **Unseen words differ between splits.** The `<UNK>` rate is 9.53% in training and 15.37% in test (Section 9), so validation and test scores are not measured on the same word distribution as training.
 - **Perplexity depends on the vocabulary.** Because `<UNK>` counts as a normal target and the vocabulary is cut at `min_freq`, our perplexities cannot be compared with those of papers that use other vocabularies.
 - **Single sampled subset.** Results are for one subset. A different `data_seed` could give slightly different numbers.
 
 ## 12. How to run
 
-1. Install the dependencies used by this part: `numpy`, `nltk` and `datasets` (PyTorch is needed from the next stage). Pin the exact versions from your working environment in `requirements.txt` once everything runs.
+1. Install the dependencies used by this part: `numpy`, `nltk` and `datasets` (PyTorch is needed from the next stage). Install everything with `pip install -r requirements.txt` (PyTorch is installed separately with the selector at pytorch.org).
 2. Open `01_baseline.ipynb` and run the cells in order. The first run downloads and tokenizes the articles, which can take a few minutes.
 3. Commit `data/articles.json.gz` so teammates use the identical subset, and add a CC BY-SA 3.0 attribution to the README.
 4. If a sanity check fails, stop and fix the cause before going further.

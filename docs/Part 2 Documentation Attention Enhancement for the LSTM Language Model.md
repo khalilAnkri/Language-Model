@@ -164,7 +164,7 @@ Two kinds of seed are separated: the data seed (fixed, in `CFG`) fixes the artic
 
 That is 8 runs per seed. Each run is saved as one small JSON file (configuration, seed, scores, parameter counts, timing, learning curve, attention profile). `run_or_load` skips a run that already exists with an identical configuration, so work can be stopped and resumed, and it re-runs automatically if a setting changed.
 
-One seed gives a first result. With several seeds the notebook reports the mean and standard deviation, which is needed to judge whether a difference is larger than noise.
+One seed gives a first result. With several seeds the notebook reports the mean and standard deviation, which is needed to judge whether a difference is larger than noise. **The results in Section 10 come from seed 0 only**, because the one-hot runs take about 45 to 50 minutes each.
 
 ## 8. Evaluation
 
@@ -197,24 +197,46 @@ The following checks were run on **synthetic text** (random words), not on real 
 | Changing a setting triggers a re-run, an unchanged setting reuses the saved result | no stale results can be mixed in |
 | The whole notebook ran end to end in a small test mode | the notebook has no code errors |
 
-These checks are also built into the notebook (shapes, weight sums, no-future-leak test and the memorise-32-examples test), so they run on your real data too.
+These checks are also built into the notebook (shapes, weight sums, no-future-leak test and the memorise-32-examples test), so they ran on the real data too.
 
-## 10. Results (to be filled in )
+**One check did not behave as hoped on real data.** In the `02_attention.ipynb` run, the memorise-32-examples test ended with a loss of about 2.985, not close to zero. We did not investigate this. One possible reason is that dropout is still active during that test, but this is a hypothesis we have not verified. The other checks passed, and the models trained normally (Section 10), but the result of this test means we cannot fully rule out a subtle problem in the training code. The claim in the table above that the loss drops close to zero is therefore established only for the synthetic test.
 
-Nothing in these tables has been measured on real data. Copy the values from the notebook output.
+## 10. Results
 
-| Input | Variant | Test perplexity (mean, std) | Test top-1 accuracy | Trainable params | Best epoch | Seconds per epoch |
-| --- | --- | --- | --- | --- | --- | --- |
-| Word2Vec | none (baseline) | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| Word2Vec | mean (control) | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| Word2Vec | single | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| Word2Vec | combined | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| One-hot | none (baseline) | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| One-hot | mean (control) | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| One-hot | single | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
-| One-hot | combined | (fill in) | (fill in) | (fill in) | (fill in) | (fill in) |
+All numbers come from the saved result files of the notebook run with seed 0 (one run per configuration). **There is no standard deviation, because there is only one seed.** Perplexity is measured on the test set, which was evaluated once per run.
 
-Reference perplexities on the test set: uniform (fill in), unigram (fill in). Normalised attention entropy: single (fill in), combined (fill in). Number of seeds: (fill in).
+| Input | Variant | Test perplexity | Test top-1 acc. | Test top-5 acc. | Trainable params | Best epoch (of run) | Seconds per epoch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Word2Vec | none (baseline) | 150.0 | 22.3% | 44.8% | 1,977,785 | 6 (9) | 43.5 |
+| Word2Vec | mean (control) | 149.5 | 22.7% | 44.7% | 2,010,681 | 7 (10) | 48.9 |
+| Word2Vec | single | 150.0 | 22.4% | 44.5% | 2,027,193 | 6 (9) | 48.4 |
+| Word2Vec | combined | 147.2 | 22.9% | 44.9% | 2,043,577 | 7 (10) | 49.5 |
+| One-hot | none (baseline) | 132.6 | 24.9% | 47.6% | 8,800,185 | 5 (8) | 383.1 |
+| One-hot | mean (control) | 137.3 | 24.9% | 46.8% | 8,833,081 | 4 (7) | 395.0 |
+| One-hot | single | 138.4 | 24.6% | 46.6% | 8,849,593 | 4 (7) | 398.0 |
+| One-hot | combined | 135.1 | 24.9% | 46.9% | 8,865,977 | 4 (7) | 397.7 |
+
+Reference perplexities on the test set: uniform 13,625, unigram 484.5.
+
+Change in test perplexity compared with the baseline of the same input type (negative means lower, which is better):
+
+| Variant | Word2Vec | One-hot |
+| --- | --- | --- |
+| mean (control) | -0.3% | +3.5% |
+| single | 0.0% | +4.3% |
+| combined | -1.9% | +1.9% |
+
+Attention weights (measured on 5,000 validation windows). Uniform weights over 19 positions would be 0.053 each, with normalised entropy 1.0.
+
+| Input | Variant | Normalised entropy | Weight on oldest / newest state |
+| --- | --- | --- | --- |
+| Word2Vec | mean | 1.000 | 0.053 / 0.053 (fixed) |
+| Word2Vec | single | 0.732 | 0.046 / 0.058 |
+| Word2Vec | combined | 0.806 | 0.044 / 0.061 |
+| One-hot | single | 0.776 | 0.069 / 0.047 |
+| One-hot | combined | 0.785 | 0.060 / 0.052 |
+
+Number of seeds: 1 (seed 0).
 
 ## 11. How to interpret the results
 
@@ -235,8 +257,20 @@ Rules for honest conclusions:
 - A normalised entropy close to 1 means the weights are close to uniform, so the model behaves like the mean control.
 - Always report parameter counts and time per epoch next to perplexity.
 
+### What the seed-0 results show
+
+These are observations from one seed. Explanations are hypotheses, not tested facts.
+
+- **H1 (attention beats the baseline) is not supported.** With Word2Vec input, combined attention is 1.9% lower in test perplexity than the baseline, and single attention is equal to it. With one-hot input, all attention and control variants are worse than the baseline (by 1.9% to 4.3%). With one seed we cannot say whether the 1.9% gain is larger than run-to-run noise, so it is inconclusive evidence at best.
+- **H2 (a gain comes from learned weights) has weak support in one case only.** With Word2Vec, combined (147.2) is below the mean control (149.5), a gap of about 1.5%. With one-hot, combined (135.1) is below the control (137.3). Both gaps are small and come from one seed. Single attention is not better than the control in either input type.
+- **Attention weights are spread, not sharply focused.** Normalised entropy is between 0.73 and 0.81, and no position receives much more than the uniform weight of 0.053 (the largest mean weight is 0.069). This is consistent with the paper's own observation of fairly even weights, and it suggests the model uses attention mostly as a smoothing of past states.
+- **One-hot beat frozen Word2Vec here.** The one-hot baseline reaches 132.6 against 150.0 for Word2Vec, which is 11.6% lower, at the cost of about 4.5 times more trainable parameters and about 9 times longer per epoch (383 s against 43.5 s). A possible reason is that 28.85% of training tokens have no Word2Vec vector and enter as zeros, and that the frozen vectors cannot adapt to this corpus. We have not tested this. The comparison also mixes several effects (Section 5), so it should not be read as "one-hot is better than Word2Vec" in general.
+- **All models overfit quickly.** The best epoch is between 4 and 7, after which validation loss gets worse. For example, the one-hot baseline has a training loss of 3.82 at its last epoch against a validation loss near 4.9. This is expected with 750,732 training windows and a model with up to 8.9 million trainable parameters, and it limits what extra capacity such as attention can add.
+- **Cost.** The control and attention variants add 1.7% to 3.3% more trainable parameters in the Word2Vec case and under 1% in the one-hot case, and about 11% to 14% more time per epoch with Word2Vec (43.5 s to 48.4-49.5 s), but under 4% with one-hot.
+
 ## 12. Limitations
 
+- **One seed only (seed 0).** No spread is available, so differences of about 2% or less cannot be called real.
 - One small corpus (1,000 articles by default) and one window length.
 - Results depend on the fixed data split and, with few seeds, on initialisation.
 - Word2Vec is frozen, was not trained on our corpus, and gives zero vectors to missing words.
@@ -250,7 +284,7 @@ Rules for honest conclusions:
 2. Make sure `common.py` is the updated version and the data subset from Part 1 is in place.
 3. Open `02_attention.ipynb` and run it once with `QUICK = True` to check that everything works. Results of this test go to `results/debug`.
 4. Set `QUICK = False` and run the notebook. Start with `SEEDS = [0]`, and use `[0, 1, 2]` if time allows. Remove `"onehot"` from `INPUTS` if it is too slow or too memory-heavy.
-5. Copy the printed tables into Section 10 of this document.
+5. The tables in Section 10 of this document were copied from the notebook output of the seed-0 run. If you add seeds 1 and 2, update them with the mean and standard deviation.
 
 
 

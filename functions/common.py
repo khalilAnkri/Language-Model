@@ -68,7 +68,7 @@ def load_articles(cfg=CFG):
 
     First call: streams the Hugging Face dataset (no 20 GB download), shuffles it
     with the data seed, keeps the first n_articles that are long enough, and saves
-    them to cfg["cache_path"]. Next calls (and your teammate, if the file is
+    them to cfg["cache_path"]. Next calls ( if the file is
     shared through git) read the saved file, so the subset is identical.
     """
     n, path = cfg["n_articles"], cfg["cache_path"]
@@ -103,7 +103,7 @@ def load_articles(cfg=CFG):
 # 2. Tokenization
 # --------------------------------------------------------------------------
 def tokenize(text: str):
-    """Word-level tokenization with NLTK (same tokenizer as the original notebook).
+    """Word-level tokenization with NLTK 
     Case is kept: the GoogleNews Word2Vec vectors are case-sensitive."""
     from nltk.tokenize import word_tokenize
     return word_tokenize(text, language="english")
